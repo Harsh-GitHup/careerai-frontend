@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { AuthModal } from "@/components/AuthModal";
+import { ChatbotWidget } from "@/components/ChatbotWidget";
 import { Navbar } from "@/components/Navbar";
 import { ToastContainer } from "@/components/ToastContainer";
 import { AppProvider } from "@/contexts/AppContext";
@@ -36,6 +37,7 @@ function AppShell() {
       )}
 
       <AuthModal />
+      <ChatbotWidget />
       <ToastContainer />
     </>
   );
