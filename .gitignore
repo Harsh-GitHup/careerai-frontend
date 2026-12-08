@@ -1,0 +1,21 @@
+# Dependencies & lock caches
+node_modules/
+.pnpm-store/
+
+# Build & test outputs
+dist/
+dist-ssr/
+.test-dist/
+coverage/
+
+# Environment & local secrets
+.env
+.env.local
+.env.*.local
+
+# Editor & OS files
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+*.log
