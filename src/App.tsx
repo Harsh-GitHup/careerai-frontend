@@ -1,10 +1,52 @@
+import { useState } from "react";
+import { AuthModal } from "@/components/AuthModal";
+import { Navbar } from "@/components/Navbar";
+import { ToastContainer } from "@/components/ToastContainer";
+import { AppProvider } from "@/contexts/AppContext";
+import { ToastProvider } from "@/contexts/ToastContext";
+import { DashboardPage } from "@/pages/DashboardPage";
+import type { AppView, DashboardTab } from "@/types/api";
+import { LandingView } from "@/views/LandingView";
+
+function AppShell() {
+  const [view, setView] = useState<AppView>("landing");
+  const [activeTab, setActiveTab] = useState<DashboardTab>("profile");
+
+  const handleEnterDashboard = (tab: DashboardTab = "profile") => {
+    setActiveTab(tab);
+    setView("dashboard");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  return (
+    <>
+      <Navbar
+        view={view}
+        onNav={(nextView) => {
+          setView(nextView);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+        onAfterUpload={() => setActiveTab("profile")}
+      />
+
+      {view === "landing" ? (
+        <LandingView onEnterDashboard={handleEnterDashboard} />
+      ) : (
+        <DashboardPage activeTab={activeTab} onTabChange={setActiveTab} />
+      )}
+
+      <AuthModal />
+      <ToastContainer />
+    </>
+  );
+}
+
 export default function App() {
   return (
-    <main className="min-h-screen flex items-center justify-center p-6">
-      <div className="text-center">
-        <h1 className="text-2xl font-bold">CareerAI Frontend</h1>
-        <p className="text-sm text-slate-500 mt-1">Career Intelligence Portal</p>
-      </div>
-    </main>
+    <ToastProvider>
+      <AppProvider>
+        <AppShell />
+      </AppProvider>
+    </ToastProvider>
   );
 }
