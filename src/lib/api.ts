@@ -34,6 +34,62 @@ export class ApiError extends Error {
   }
 }
 
+export function isAbortError(err: unknown): boolean {
+  return (
+    (err instanceof DOMException && err.name === "AbortError") ||
+    (err instanceof Error && err.name === "AbortError")
+  );
+}
+
+function flattenErrorValue(value: unknown): string[] {
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    return trimmed ? [trimmed] : [];
+  }
+  if (typeof value === "number" || typeof value === "boolean") {
+    return [String(value)];
+  }
+  if (Array.isArray(value)) {
+    return value.flatMap(flattenErrorValue);
+  }
+  if (value && typeof value === "object") {
+    return Object.entries(value as Record<string, unknown>).flatMap(([k, v]) => {
+      const nested = flattenErrorValue(v);
+      if (nested.length === 0) return [];
+      return k === "non_field_errors" ? nested : [`${k}: ${nested.join(", ")}`];
+    });
+  }
+  return [];
+}
+
+function extractApiErrorMessage(data: unknown, status: number): string {
+  if (Array.isArray(data)) {
+    const parts = flattenErrorValue(data);
+    if (parts.length > 0) return parts.join("; ");
+  }
+  if (data && typeof data === "object") {
+    const errObj = data as Record<string, unknown>;
+    if (typeof errObj.error === "string" && errObj.error.trim()) {
+      return errObj.error.trim();
+    }
+    if (typeof errObj.detail === "string" && errObj.detail.trim()) {
+      return errObj.detail.trim();
+    }
+    const fieldMessages = Object.entries(errObj).flatMap(([key, val]) => {
+      const msgs = flattenErrorValue(val);
+      if (msgs.length === 0) return [];
+      if (key === "non_field_errors" || key === "detail" || key === "error") {
+        return msgs;
+      }
+      return [`${key}: ${msgs.join(", ")}`];
+    });
+    if (fieldMessages.length > 0) {
+      return fieldMessages.join("; ");
+    }
+  }
+  return `Request failed (${status})`;
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const url = `${API_PREFIX}${path.startsWith("/") ? path : `/${path}`}`;
   const headers = new Headers(init.headers);
@@ -62,12 +118,11 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
 
   if (!response.ok) {
-    const errObj = (data && typeof data === "object" ? data : {}) as Record<string, unknown>;
-    const message =
-      (typeof errObj.error === "string" && errObj.error) ||
-      (typeof errObj.detail === "string" && errObj.detail) ||
-      `Request failed (${response.status})`;
-    throw new ApiError(message, response.status, data);
+    throw new ApiError(
+      extractApiErrorMessage(data, response.status),
+      response.status,
+      data,
+    );
   }
 
   return data as T;
@@ -75,8 +130,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export const api = {
   // Auth & Session
-  getAuthMe(): Promise<AuthMeResponse> {
-    return request<AuthMeResponse>("/auth/me/");
+  getAuthMe(signal?: AbortSignal): Promise<AuthMeResponse> {
+    return request<AuthMeResponse>("/auth/me/", { signal });
   },
 
   login(payload: LoginPayload): Promise<AuthSuccessResponse> {
@@ -105,8 +160,13 @@ export const api = {
   },
 
   // Profile & Academics
-  getProfiles(): Promise<PaginatedResponse<StudentProfile> | StudentProfile[]> {
-    return request<PaginatedResponse<StudentProfile> | StudentProfile[]>("/profiles/");
+  getProfiles(
+    signal?: AbortSignal,
+  ): Promise<PaginatedResponse<StudentProfile> | StudentProfile[]> {
+    return request<PaginatedResponse<StudentProfile> | StudentProfile[]>(
+      "/profiles/",
+      { signal },
+    );
   },
 
   updateProfile(id: number, patch: StudentProfilePatch): Promise<StudentProfile> {
@@ -116,8 +176,13 @@ export const api = {
     });
   },
 
-  getAcademics(): Promise<PaginatedResponse<AcademicRecord> | AcademicRecord[]> {
-    return request<PaginatedResponse<AcademicRecord> | AcademicRecord[]>("/academics/");
+  getAcademics(
+    signal?: AbortSignal,
+  ): Promise<PaginatedResponse<AcademicRecord> | AcademicRecord[]> {
+    return request<PaginatedResponse<AcademicRecord> | AcademicRecord[]>(
+      "/academics/",
+      { signal },
+    );
   },
 
   createAcademic(payload: AcademicRecordPayload): Promise<AcademicRecord> {
@@ -144,29 +209,37 @@ export const api = {
   },
 
   // Resume Upload & History
-  uploadResume(file: File, userId?: number | null): Promise<UploadResumeResponse> {
+  uploadResume(file: File): Promise<UploadResumeResponse> {
     const formData = new FormData();
     formData.append("resume", file);
-    if (userId) {
-      formData.append("user_id", String(userId));
-    }
     return request<UploadResumeResponse>("/upload-resume/", {
       method: "POST",
       body: formData,
     });
   },
 
-  getResumeHistory(): Promise<PaginatedResponse<ResumeAnalysis> | ResumeAnalysis[]> {
-    return request<PaginatedResponse<ResumeAnalysis> | ResumeAnalysis[]>("/resume-history/");
+  getResumeHistory(
+    signal?: AbortSignal,
+  ): Promise<PaginatedResponse<ResumeAnalysis> | ResumeAnalysis[]> {
+    return request<PaginatedResponse<ResumeAnalysis> | ResumeAnalysis[]>(
+      "/resume-history/",
+      { signal },
+    );
   },
 
-  getCoverLetterHistory(): Promise<PaginatedResponse<ProfileMatch> | ProfileMatch[]> {
-    return request<PaginatedResponse<ProfileMatch> | ProfileMatch[]>("/cover-letter-history/");
+  getCoverLetterHistory(
+    signal?: AbortSignal,
+  ): Promise<PaginatedResponse<ProfileMatch> | ProfileMatch[]> {
+    return request<PaginatedResponse<ProfileMatch> | ProfileMatch[]>(
+      "/cover-letter-history/",
+      { signal },
+    );
   },
 
   // Opportunities, Recommendations & Bookmarks
   getOpportunities(
     params: OpportunityListParams = {},
+    signal?: AbortSignal,
   ): Promise<PaginatedResponse<Opportunity> | Opportunity[]> {
     const qs = new URLSearchParams();
     if (params.page && params.page > 1) qs.set("page", String(params.page));
@@ -180,19 +253,20 @@ export const api = {
     const query = qs.toString();
     return request<PaginatedResponse<Opportunity> | Opportunity[]>(
       `/opportunities/${query ? `?${query}` : ""}`,
+      { signal },
     );
   },
 
-  getOpportunityTypes(): Promise<string[]> {
-    return request<string[]>("/opportunities/types/");
+  getOpportunityTypes(signal?: AbortSignal): Promise<string[]> {
+    return request<string[]>("/opportunities/types/", { signal });
   },
 
-  getOpportunityProviders(): Promise<string[]> {
-    return request<string[]>("/opportunities/providers/");
+  getOpportunityProviders(signal?: AbortSignal): Promise<string[]> {
+    return request<string[]>("/opportunities/providers/", { signal });
   },
 
-  getRecommendations(): Promise<RecommendationsResponse> {
-    return request<RecommendationsResponse>("/recommendations/");
+  getRecommendations(signal?: AbortSignal): Promise<RecommendationsResponse> {
+    return request<RecommendationsResponse>("/recommendations/", { signal });
   },
 
   toggleBookmark(oppId: number): Promise<{ is_bookmarked: boolean }> {
@@ -208,22 +282,45 @@ export const api = {
   },
 
   // Career Paths & Courses
-  getCareerPaths(): Promise<CareerPathItem[] | { results?: CareerPathItem[]; career_paths?: CareerPathItem[] }> {
+  getCareerPaths(
+    signal?: AbortSignal,
+  ): Promise<CareerPathItem[] | { results?: CareerPathItem[]; career_paths?: CareerPathItem[] }> {
     return request<
       CareerPathItem[] | { results?: CareerPathItem[]; career_paths?: CareerPathItem[] }
-    >("/career-paths/");
+    >("/career-paths/", { signal });
   },
 
-  getCourses(params: { skill?: string; gaps_only?: boolean } = {}): Promise<
-    CourseRecommendationItem[] | { results?: CourseRecommendationItem[]; courses?: CourseRecommendationItem[] }
+  getCourses(
+    params: { skill?: string; search?: string; gaps_only?: boolean; page?: number } = {},
+    signal?: AbortSignal,
+  ): Promise<
+    | PaginatedResponse<CourseRecommendationItem>
+    | CourseRecommendationItem[]
+    | {
+        results?: CourseRecommendationItem[];
+        courses?: CourseRecommendationItem[];
+        count?: number;
+        next?: string | null;
+        previous?: string | null;
+      }
   > {
     const qs = new URLSearchParams();
+    if (params.page && params.page > 1) qs.set("page", String(params.page));
+    if (params.search?.trim()) qs.set("search", params.search.trim());
     if (params.skill?.trim()) qs.set("skill", params.skill.trim());
     if (params.gaps_only) qs.set("gaps_only", "true");
     const query = qs.toString();
     return request<
-      CourseRecommendationItem[] | { results?: CourseRecommendationItem[]; courses?: CourseRecommendationItem[] }
-    >(`/courses/${query ? `?${query}` : ""}`);
+      | PaginatedResponse<CourseRecommendationItem>
+      | CourseRecommendationItem[]
+      | {
+          results?: CourseRecommendationItem[];
+          courses?: CourseRecommendationItem[];
+          count?: number;
+          next?: string | null;
+          previous?: string | null;
+        }
+    >(`/courses/${query ? `?${query}` : ""}`, { signal });
   },
 
   // Mock Interview & Chatbot

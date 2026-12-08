@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
-import { ApiError } from "@/lib/api";
+import { ApiError, isAbortError } from "@/lib/api";
 import { translations } from "@/lib/i18n";
 import {
   formatDate,
@@ -21,6 +21,7 @@ beforeEach(() => {
 describe("utils unit tests", () => {
   it("sanitizes external URLs and blocks javascript/data protocols", () => {
     assert.equal(safeExternalUrl("https://example.com/jobs"), "https://example.com/jobs");
+    assert.equal(safeExternalUrl("http://localhost:8000/a"), "http://localhost:8000/a");
     assert.equal(safeExternalUrl("javascript:alert(1)"), null);
     assert.equal(safeExternalUrl("data:text/html,<script>"), null);
     assert.equal(safeExternalUrl(null), null);
@@ -94,10 +95,17 @@ describe("i18n and error helper unit tests", () => {
     }
   });
 
-  it("constructs ApiError with status and payload", () => {
+  it("constructs ApiError and identifies AbortError instances", () => {
     const err = new ApiError("Invalid credentials", 401, { detail: "Invalid credentials" });
     assert.equal(err.name, "ApiError");
     assert.equal(err.status, 401);
     assert.equal(err.message, "Invalid credentials");
+
+    const domAbort = new DOMException("Aborted", "AbortError");
+    const stdAbort = new Error("Aborted");
+    stdAbort.name = "AbortError";
+    assert.equal(isAbortError(domAbort), true);
+    assert.equal(isAbortError(stdAbort), true);
+    assert.equal(isAbortError(new Error("Other")), false);
   });
 });

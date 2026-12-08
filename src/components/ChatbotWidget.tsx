@@ -21,10 +21,17 @@ export function ChatbotWidget() {
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (!authenticated) {
+      setMessages([
+        { id: "welcome", role: "assistant", text: t.chatbotWelcome },
+      ]);
+      setInput("");
+      return;
+    }
     setMessages((prev) =>
       prev.map((m) => (m.id === "welcome" ? { ...m, text: t.chatbotWelcome } : m)),
     );
-  }, [t.chatbotWelcome]);
+  }, [authenticated, t.chatbotWelcome]);
 
   useEffect(() => {
     if (listRef.current) {

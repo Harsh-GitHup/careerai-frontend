@@ -19,10 +19,19 @@ export function AuthModal() {
 
   useEffect(() => {
     setMode(authModalMode);
+    setPassword("");
+    setShowPassword(false);
     setErrorMsg(null);
   }, [authModalMode, authModalOpen]);
 
   if (!authModalOpen) return null;
+
+  const handleClose = () => {
+    setPassword("");
+    setShowPassword(false);
+    setErrorMsg(null);
+    closeAuthModal();
+  };
 
   const googleEnabled = Boolean(getGoogleClientId());
 
@@ -93,7 +102,7 @@ export function AuthModal() {
       <div className="bg-white rounded-2xl border border-indigo-100 shadow-2xl w-full max-w-md p-6 relative">
         <button
           type="button"
-          onClick={closeAuthModal}
+          onClick={handleClose}
           aria-label="Close authentication modal"
           className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 cursor-pointer"
         >
@@ -117,6 +126,8 @@ export function AuthModal() {
             type="button"
             onClick={() => {
               setMode("login");
+              setPassword("");
+              setShowPassword(false);
               setErrorMsg(null);
             }}
             className={`w-1/2 py-2.5 text-sm font-semibold border-b-2 transition-colors cursor-pointer ${
@@ -131,6 +142,8 @@ export function AuthModal() {
             type="button"
             onClick={() => {
               setMode("register");
+              setPassword("");
+              setShowPassword(false);
               setErrorMsg(null);
             }}
             className={`w-1/2 py-2.5 text-sm font-semibold border-b-2 transition-colors cursor-pointer ${

@@ -182,7 +182,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setLocalPdfData(buffer);
         setLocalPdfName(file.name);
 
-        const res = await api.uploadResume(file, user?.user_id);
+        const res = await api.uploadResume(file);
         const skills = res.current_skills ?? res.extracted_skills ?? [];
         const academics = normalizeAcademics(res);
 
@@ -228,7 +228,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setUploadingResume(false);
       }
     },
-    [authenticated, refreshRecommendations, showToast, user?.user_id, user?.username],
+    [authenticated, refreshRecommendations, showToast, user?.username],
   );
 
   const toggleBookmark = useCallback(
