@@ -1,4 +1,10 @@
+import { useState } from "react";
 import { useApp } from "@/contexts/AppContext";
+import { CareerPathsView } from "@/views/CareerPathsView";
+import { CoursesView } from "@/views/CoursesView";
+import { ProfileView } from "@/views/ProfileView";
+import { ResumeView } from "@/views/ResumeView";
+import { SkillGapsView } from "@/views/SkillGapsView";
 import type { DashboardTab } from "@/types/api";
 
 interface DashboardPageProps {
@@ -19,7 +25,13 @@ const TABS: DashboardTab[] = [
 
 export function DashboardPage({ activeTab, onTabChange }: DashboardPageProps) {
   const { user, profile, t } = useApp();
+  const [courseSkillFilter, setCourseSkillFilter] = useState("");
   const displayName = profile?.full_name || user?.username || "Student";
+
+  const handleLearnSkill = (skill: string) => {
+    setCourseSkillFilter(skill);
+    onTabChange("courses");
+  };
 
   return (
     <div className="min-h-screen bg-[#f5f7ff] pt-20 px-4 sm:px-6 pb-10">
@@ -40,14 +52,31 @@ export function DashboardPage({ activeTab, onTabChange }: DashboardPageProps) {
             </button>
           ))}
         </aside>
-        <section className="lg:col-span-3 bg-white rounded-2xl border border-indigo-100 p-6">
-          <h2 className="text-xl font-bold text-[#0d1b3e] font-display">
-            {t.tabs[activeTab]}
-          </h2>
-          <p className="text-sm text-slate-500 mt-1">
-            Workspace shell ready for {displayName}.
-          </p>
-        </section>
+        <main className="lg:col-span-3 space-y-4">
+          <div className="mb-2">
+            <h2 className="text-2xl font-bold text-[#0d1b3e] font-display">
+              {t.tabs[activeTab]}
+            </h2>
+            <p className="text-sm text-slate-500">{displayName}</p>
+          </div>
+          {activeTab === "profile" && <ProfileView />}
+          {activeTab === "careers" && <CareerPathsView />}
+          {activeTab === "skills" && <SkillGapsView onLearnSkill={handleLearnSkill} />}
+          {activeTab === "courses" && <CoursesView initialSkillFilter={courseSkillFilter} />}
+          {activeTab === "resume" && (
+            <ResumeView
+              onFindCourses={handleLearnSkill}
+              onGoInterview={() => onTabChange("interview")}
+            />
+          )}
+          {(activeTab === "jobs" ||
+            activeTab === "interview" ||
+            activeTab === "government") && (
+            <div className="bg-white rounded-2xl border border-indigo-100 p-6 text-sm text-slate-500">
+              Module coming in next feature milestone.
+            </div>
+          )}
+        </main>
       </div>
     </div>
   );
