@@ -17,11 +17,48 @@ export function safeExternalUrl(value?: string | null): string | null {
 
 export function resolveMediaUrl(path?: string | null): string | null {
   if (!path) return null;
-  if (path.startsWith("http://") || path.startsWith("https://")) {
-    return safeExternalUrl(path);
+  const trimmed = path.trim();
+  if (!trimmed || trimmed.startsWith("//")) return null;
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    const safe = safeExternalUrl(trimmed);
+    if (!safe) return null;
+    if (!rawApiBase) {
+      try {
+        const parsed = new URL(safe);
+        if (parsed.pathname.startsWith("/media/")) {
+          return `${parsed.pathname}${parsed.search}`;
+        }
+      } catch {
+        return safe;
+      }
+    }
+    return safe;
   }
-  const normalized = path.startsWith("/") ? path : `/${path}`;
+  const normalized = trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+  if (normalized.startsWith("//")) return null;
   return rawApiBase ? `${rawApiBase}${normalized}` : normalized;
+}
+
+export function formatOpportunityCost(
+  stipendOrCost?: string | null,
+  isFree?: boolean,
+): string {
+  const cleaned = (stipendOrCost ?? "").trim();
+  if (!cleaned || cleaned.toLowerCase() === "not specified") {
+    return isFree ? "Free" : "Paid";
+  }
+  return cleaned;
+}
+
+export function formatOpportunityMeta(
+  provider?: string | null,
+  mode?: string | null,
+  location?: string | null,
+): string {
+  const parts = [provider, mode, location]
+    .map((v) => (v ?? "").trim())
+    .filter((v) => Boolean(v) && v.toLowerCase() !== "not specified");
+  return parts.join(" · ") || "CareerAI Partner";
 }
 
 export function formatDate(value?: string | null, includeTime = false): string {

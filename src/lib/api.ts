@@ -284,10 +284,15 @@ export const api = {
   // Career Paths & Courses
   getCareerPaths(
     signal?: AbortSignal,
+    skills?: string[],
   ): Promise<CareerPathItem[] | { results?: CareerPathItem[]; career_paths?: CareerPathItem[] }> {
+    const query =
+      skills && skills.length > 0
+        ? `?skills=${encodeURIComponent(skills.join(","))}`
+        : "";
     return request<
       CareerPathItem[] | { results?: CareerPathItem[]; career_paths?: CareerPathItem[] }
-    >("/career-paths/", { signal });
+    >(`/career-paths/${query}`, { signal });
   },
 
   getCourses(

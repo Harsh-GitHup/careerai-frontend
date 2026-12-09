@@ -3,7 +3,11 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import App from "@/App";
+import { CoverLetterHistoryGrid } from "@/components/CoverLetterHistoryGrid";
+import { MatchedOpportunitiesTab } from "@/components/MatchedOpportunitiesTab";
+import { StructuredEntriesCard } from "@/components/StructuredEntriesCard";
 import { api, ApiError } from "@/lib/api";
+import type { ProfileMatch } from "@/types/api";
 
 const originalFetch = globalThis.fetch;
 
@@ -111,9 +115,124 @@ describe("API client integration tests", () => {
       },
     );
   });
+
+  it("serializes guest skills query parameter on getCareerPaths and handles 204 DELETE", async () => {
+    const urls: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      urls.push(`${init?.method ?? "GET"} ${String(input)}`);
+      if (init?.method === "DELETE") {
+        return new Response(null, { status: 204 });
+      }
+      return jsonResponse([{ title: "Full Stack Web Developer", match_score: 67 }]);
+    }) as typeof fetch;
+
+    const paths = await api.getCareerPaths(undefined, ["Python", "Django"]);
+    assert.ok(Array.isArray(paths));
+    assert.equal(paths[0].match_score, 67);
+    await api.deleteAcademic(12);
+
+    assert.deepEqual(urls, [
+      "GET /api/career-paths/?skills=Python%2CDjango",
+      "DELETE /api/academics/12/",
+    ]);
+  });
 });
 
 describe("Component integration rendering tests", () => {
+  const sampleMatch: ProfileMatch = {
+    id: 11,
+    relevance_score: 91,
+    matching_skills: ["Python", "Django"],
+    reasoning: "Matches your Python backend experience.",
+    is_bookmarked: true,
+    cover_letter: "Dear Hiring Team at TechCorp,\nExcited to apply.",
+    created_at: "2026-12-09T10:00:00Z",
+    opportunity: {
+      id: 42,
+      title: "Backend Engineer",
+      provider: "TechCorp",
+      opportunity_type: "Job",
+      is_free: true,
+      stipend_or_cost: "Competitive",
+      mode: "Remote",
+      location: "India",
+      deadline: null,
+      url: "https://example.com/jobs/42",
+      description: "Build APIs.",
+      eligibility: "B.Tech",
+      required_skills: ["Python", "Django"],
+      has_cover_letter: true,
+    },
+  };
+
+  it("renders StructuredEntriesCard for both string and structured object entries", () => {
+    const html = renderToStaticMarkup(
+      createElement(StructuredEntriesCard, {
+        title: "Projects",
+        showCount: true,
+        entries: [
+          {
+            title: "CareerAI",
+            tech_stack: "Django, React",
+            duration: "2026",
+            description: "Resume parser",
+          },
+        ],
+      }),
+    );
+    assert.match(html, /Projects \(1\)/);
+    assert.match(html, /CareerAI/);
+    assert.match(html, /Django, React · 2026/);
+    assert.match(html, /Resume parser/);
+  });
+
+  it("renders MatchedOpportunitiesTab with score, skills, and cover letter action", () => {
+    const html = renderToStaticMarkup(
+      createElement(MatchedOpportunitiesTab, {
+        authenticated: true,
+        loading: false,
+        matches: [sampleMatch],
+        onSignIn: () => undefined,
+        onToggleBookmark: async () => false,
+        onOpenCoverLetter: () => undefined,
+        supportsCoverLetter: () => true,
+      }),
+    );
+    assert.match(html, /Match: 91%/);
+    assert.match(html, /Backend Engineer/);
+    assert.match(html, /View Letter/);
+    assert.match(html, /https:\/\/example\.com\/jobs\/42/);
+  });
+
+  it("renders CoverLetterHistoryGrid signed-out guard and error retry states", () => {
+    const signedOutHtml = renderToStaticMarkup(
+      createElement(CoverLetterHistoryGrid, {
+        authenticated: false,
+        letters: [],
+        loading: false,
+        error: null,
+        onSignIn: () => undefined,
+        onRetry: () => undefined,
+        onSelectLetter: () => undefined,
+      }),
+    );
+    assert.match(signedOutHtml, /Sign In/);
+
+    const authedHtml = renderToStaticMarkup(
+      createElement(CoverLetterHistoryGrid, {
+        authenticated: true,
+        letters: [sampleMatch],
+        loading: false,
+        error: null,
+        onSignIn: () => undefined,
+        onRetry: () => undefined,
+        onSelectLetter: () => undefined,
+      }),
+    );
+    assert.match(authedHtml, /Backend Engineer/);
+    assert.match(authedHtml, /Read Full Letter/);
+  });
+
   it("renders root App shell with providers, landing view, navbar, and floating assistant", () => {
     const html = renderToStaticMarkup(createElement(App));
     assert.match(html, /CareerAI/);

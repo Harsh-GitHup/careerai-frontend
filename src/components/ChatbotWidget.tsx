@@ -3,13 +3,15 @@ import { Loader2, MessageSquare, Send, X } from "lucide-react";
 import { useApp } from "@/contexts/AppContext";
 import { api } from "@/lib/api";
 
+import type { AppView } from "@/types/api";
+
 interface ChatMessage {
   id: string;
   role: "user" | "assistant" | "error";
   text: string;
 }
 
-export function ChatbotWidget() {
+export function ChatbotWidget({ view = "landing" }: { view?: AppView }) {
   const { authenticated, openAuthModal, t } = useApp();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
@@ -85,10 +87,15 @@ export function ChatbotWidget() {
     }
   };
 
+  const positionClass =
+    view === "dashboard"
+      ? "bottom-20 lg:bottom-6 right-4 sm:right-5"
+      : "bottom-5 right-4 sm:right-5";
+
   return (
-    <div className="fixed bottom-16 lg:bottom-6 right-5 z-50">
+    <div className={`fixed ${positionClass} z-50`}>
       {open && (
-        <div className="mb-3 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-indigo-100 overflow-hidden flex flex-col">
+        <div className="mb-3 w-[calc(100vw-2rem)] sm:w-96 max-h-[75vh] bg-white rounded-2xl shadow-2xl border border-indigo-100 overflow-hidden flex flex-col">
           <div className="bg-[#0d1b3e] text-white px-4 py-3.5 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-emerald-400" />

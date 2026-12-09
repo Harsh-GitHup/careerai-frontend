@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, Compass, Loader2, RefreshCw } from "lucide-react";
 import { useApp } from "@/contexts/AppContext";
-import { api } from "@/lib/api";
+import { api, isAbortError } from "@/lib/api";
 import type { CareerPathItem } from "@/types/api";
 
 function normalizeCareerPaths(
@@ -24,25 +24,40 @@ export function CareerPathsView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [updatingTitle, setUpdatingTitle] = useState<string | null>(null);
-
-  const loadPaths = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await api.getCareerPaths();
-      setPaths(normalizeCareerPaths(data));
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to load career paths.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [refreshNonce, setRefreshNonce] = useState(0);
 
   useEffect(() => {
-    void loadPaths();
-  }, [profile?.current_skills?.length]);
+    const controller = new AbortController();
+    setLoading(true);
+    setError(null);
+
+    const guestSkills =
+      profile?.current_skills && profile.current_skills.length > 0
+        ? profile.current_skills
+        : undefined;
+
+    api
+      .getCareerPaths(controller.signal, guestSkills)
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        setPaths(normalizeCareerPaths(data));
+      })
+      .catch((err) => {
+        if (controller.signal.aborted || isAbortError(err)) return;
+        setError(
+          err instanceof Error ? err.message : "Failed to load career paths.",
+        );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [profile?.current_skills, refreshNonce]);
+
+  const reloadPaths = () => setRefreshNonce((n) => n + 1);
 
   const handleSetTarget = async (title: string) => {
     setUpdatingTitle(title);
@@ -66,7 +81,7 @@ export function CareerPathsView() {
         </div>
         <button
           type="button"
-          onClick={() => void loadPaths()}
+          onClick={reloadPaths}
           disabled={loading}
           className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
         >
@@ -85,7 +100,7 @@ export function CareerPathsView() {
           <span>{error}</span>
           <button
             type="button"
-            onClick={() => void loadPaths()}
+            onClick={reloadPaths}
             className="px-3 py-1.5 rounded-lg bg-white border border-rose-200 text-xs font-semibold cursor-pointer"
           >
             Retry
@@ -101,9 +116,13 @@ export function CareerPathsView() {
             const match = getMatchScore(role);
             const isCurrentTarget =
               profile?.target_role?.toLowerCase() === role.title.toLowerCase();
+            const hasExtractedSkills = (profile?.current_skills?.length ?? 0) > 0;
             const matching = role.matching_skills ?? [];
-            const missing = role.missing_skills ?? [];
-            const required = role.required_skills ?? [];
+            const missing = hasExtractedSkills ? (role.missing_skills ?? []) : [];
+            const required =
+              role.required_skills && role.required_skills.length > 0
+                ? role.required_skills
+                : (role.missing_skills ?? []);
 
             return (
               <div

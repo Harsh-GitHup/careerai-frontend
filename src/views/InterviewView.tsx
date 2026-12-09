@@ -81,24 +81,36 @@ export function InterviewView() {
     setAnswer(activeSaved?.answer ?? "");
   }, [activeQuestion, activeSaved?.answer]);
 
+  const stopRecording = () => {
+    setRecording(false);
+    const recognition = recognitionRef.current;
+    if (!recognition) return;
+    recognition.onresult = null;
+    recognition.onerror = null;
+    recognition.onend = null;
+    recognitionRef.current = null;
+    try {
+      recognition.stop();
+    } catch {
+      // Ignore already-stopped errors
+    }
+  };
+
   useEffect(() => {
     return () => {
+      const recognition = recognitionRef.current;
+      if (!recognition) return;
+      recognition.onresult = null;
+      recognition.onerror = null;
+      recognition.onend = null;
+      recognitionRef.current = null;
       try {
-        recognitionRef.current?.stop();
+        recognition.stop();
       } catch {
         // Ignore stop errors on unmount
       }
     };
   }, []);
-
-  const stopRecording = () => {
-    setRecording(false);
-    try {
-      recognitionRef.current?.stop();
-    } catch {
-      // Ignore already-stopped errors
-    }
-  };
 
   const toggleRecording = () => {
     if (recording) {

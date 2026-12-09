@@ -19,6 +19,11 @@ function AppShell() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const handleTabChange = (tab: DashboardTab) => {
+    setActiveTab(tab);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   return (
     <>
       <Navbar
@@ -33,11 +38,11 @@ function AppShell() {
       {view === "landing" ? (
         <LandingView onEnterDashboard={handleEnterDashboard} />
       ) : (
-        <DashboardPage activeTab={activeTab} onTabChange={setActiveTab} />
+        <DashboardPage activeTab={activeTab} onTabChange={handleTabChange} />
       )}
 
       <AuthModal />
-      <ChatbotWidget />
+      <ChatbotWidget view={view} />
       <ToastContainer />
     </>
   );

@@ -5,6 +5,8 @@ import { translations } from "@/lib/i18n";
 import {
   formatDate,
   formatFeedbackParts,
+  formatOpportunityCost,
+  formatOpportunityMeta,
   formatStructuredEntry,
   parsePaginated,
   resolveMediaUrl,
@@ -31,15 +33,31 @@ describe("utils unit tests", () => {
     assert.equal(resolveMediaUrl("//evil.example/a.pdf"), null);
     assert.equal(resolveMediaUrl("media/resumes/cv.pdf"), "/media/resumes/cv.pdf");
     assert.equal(
+      resolveMediaUrl("http://127.0.0.1:8000/media/resumes/cv.pdf?v=1"),
+      "/media/resumes/cv.pdf?v=1",
+    );
+    assert.equal(
       resolveMediaUrl("https://cdn.example.com/files/cv.pdf"),
       "https://cdn.example.com/files/cv.pdf",
     );
+  });
+
+  it("formats opportunity cost and metadata with fallbacks", () => {
+    assert.equal(formatOpportunityCost("Not Specified", true), "Free");
+    assert.equal(formatOpportunityCost("", false), "Paid");
+    assert.equal(formatOpportunityCost("₹25,000/month", false), "₹25,000/month");
+    assert.equal(
+      formatOpportunityMeta("AICTE", "Not Specified", "Remote"),
+      "AICTE · Remote",
+    );
+    assert.equal(formatOpportunityMeta(null, "", "not specified"), "CareerAI Partner");
   });
 
   it("parses paginated and flat array API payloads uniformly", () => {
     const arr = parsePaginated([{ id: 1 }, { id: 2 }]);
     assert.equal(arr.count, 2);
     assert.equal(arr.items.length, 2);
+    assert.equal(arr.next, null);
 
     const drf = parsePaginated({
       count: 42,
@@ -48,7 +66,15 @@ describe("utils unit tests", () => {
       results: [{ id: 10 }],
     });
     assert.equal(drf.count, 42);
+    assert.equal(drf.next, "/api/opportunities/?page=2");
     assert.deepEqual(drf.items, [{ id: 10 }]);
+
+    assert.deepEqual(parsePaginated(undefined), {
+      items: [],
+      count: 0,
+      next: null,
+      previous: null,
+    });
   });
 
   it("formats structured project/experience objects and markdown bold feedback", () => {
@@ -71,6 +97,10 @@ describe("utils unit tests", () => {
 
     const parsedFeedback = formatFeedbackParts("**Rating:** 8/10\nStrong API examples.");
     assert.equal(parsedFeedback.length, 2);
+    assert.deepEqual(parsedFeedback[0].segments, [
+      { text: "Rating:", bold: true },
+      { text: " 8/10", bold: false },
+    ]);
     assert.equal(formatDate("invalid-date"), "Date unavailable");
   });
 });

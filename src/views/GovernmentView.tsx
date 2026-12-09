@@ -1,53 +1,77 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Bookmark, ExternalLink, Landmark, Loader2, Search } from "lucide-react";
 import { useApp } from "@/contexts/AppContext";
-import { api } from "@/lib/api";
-import { formatDate, parsePaginated, safeExternalUrl } from "@/lib/utils";
+import { api, isAbortError } from "@/lib/api";
+import { useDebouncedSearch } from "@/lib/useDebouncedSearch";
+import {
+  formatDate,
+  formatOpportunityCost,
+  formatOpportunityMeta,
+  parsePaginated,
+  safeExternalUrl,
+} from "@/lib/utils";
 import type { Opportunity } from "@/types/api";
 
 export function GovernmentView() {
   const { authenticated, recommendations, bookmarkedIds, toggleBookmark } = useApp();
 
-  const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const resetPage = useCallback(() => setPage(1), []);
+  const {
+    input: searchInput,
+    setInput: setSearchInput,
+    committed: committedSearch,
+    refreshNonce,
+    commitNow,
+  } = useDebouncedSearch({ onCommit: resetPage });
+
   const [schemes, setSchemes] = useState<Opportunity[]>([]);
   const [hasNext, setHasNext] = useState(false);
   const [hasPrev, setHasPrev] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadSchemes = useCallback(async () => {
+  useEffect(() => {
+    const controller = new AbortController();
     setLoading(true);
     setError(null);
-    try {
-      const res = await api.getOpportunities({
-        type: "Scheme",
-        search: search || undefined,
-        page,
-      });
-      const parsed = parsePaginated(res);
-      setSchemes(parsed.items);
-      setHasNext(Boolean(parsed.next));
-      setHasPrev(Boolean(parsed.previous));
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Failed to load government schemes.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [page, search]);
 
-  useEffect(() => {
-    void loadSchemes();
-  }, [loadSchemes]);
+    api
+      .getOpportunities(
+        {
+          type: "Scheme",
+          search: committedSearch || undefined,
+          page,
+        },
+        controller.signal,
+      )
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        const parsed = parsePaginated(res);
+        setSchemes(parsed.items);
+        setHasNext(Boolean(parsed.next));
+        setHasPrev(Boolean(parsed.previous));
+      })
+      .catch((err) => {
+        if (controller.signal.aborted || isAbortError(err)) return;
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Failed to load government schemes.",
+        );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [committedSearch, page, refreshNonce]);
 
   const handleSearch = (e: FormEvent) => {
     e.preventDefault();
-    setPage(1);
-    void loadSchemes();
+    commitNow();
   };
 
   const recommendedSchemes = authenticated ? recommendations.schemes : [];
@@ -90,6 +114,11 @@ export function GovernmentView() {
                     <button
                       type="button"
                       onClick={() => void toggleBookmark(opp.id)}
+                      aria-label={
+                        match.is_bookmarked
+                          ? "Remove scheme bookmark"
+                          : "Bookmark scheme"
+                      }
                       className={`p-1.5 rounded-lg border cursor-pointer ${
                         match.is_bookmarked
                           ? "bg-rose-50 border-rose-200 text-rose-600"
@@ -140,11 +169,8 @@ export function GovernmentView() {
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search schemes, ministries, or fellowships..."
             className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-500"
           />
@@ -221,7 +247,7 @@ export function GovernmentView() {
                       Benefit / Stipend
                     </div>
                     <div className="text-xs font-medium text-[#0d1b3e] mt-0.5">
-                      {item.stipend_or_cost || "Not specified"}
+                      {formatOpportunityCost(item.stipend_or_cost, item.is_free)}
                     </div>
                   </div>
                   <div className="bg-slate-50 rounded-xl p-3">
@@ -229,7 +255,7 @@ export function GovernmentView() {
                       Mode / Location
                     </div>
                     <div className="text-xs font-medium text-[#0d1b3e] mt-0.5">
-                      {item.mode} · {item.location}
+                      {formatOpportunityMeta(undefined, item.mode, item.location)}
                     </div>
                   </div>
                   <div className="bg-slate-50 rounded-xl p-3">

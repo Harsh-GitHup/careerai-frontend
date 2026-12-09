@@ -1,4 +1,17 @@
-import { ArrowRight, CheckCircle2, Sparkles } from "lucide-react";
+import {
+  ArrowRight,
+  Brain,
+  Briefcase,
+  CheckCircle2,
+  Compass,
+  FileText,
+  GraduationCap,
+  Landmark,
+  Mic,
+  Sparkles,
+  TrendingUp,
+  type LucideIcon,
+} from "lucide-react";
 import { useApp } from "@/contexts/AppContext";
 import type { DashboardTab } from "@/types/api";
 
@@ -17,55 +30,64 @@ export function LandingView({ onEnterDashboard }: LandingViewProps) {
   ];
 
   const features: Array<{
-    icon: string;
+    Icon: LucideIcon;
+    accent: string;
     title: string;
     desc: string;
     tab: DashboardTab;
   }> = [
     {
-      icon: "🧠",
+      Icon: Brain,
+      accent: "bg-indigo-50 text-indigo-600",
       title: "AI Profile Analysis",
       desc: "Extract skills, academics, projects, and experience from your resume PDF in seconds.",
       tab: "profile",
     },
     {
-      icon: "🎯",
+      Icon: Compass,
+      accent: "bg-emerald-50 text-emerald-600",
       title: "Career Path Mapping",
       desc: "Compare your current skills against industry roles ranked by compatibility score.",
       tab: "careers",
     },
     {
-      icon: "📈",
+      Icon: TrendingUp,
+      accent: "bg-amber-50 text-amber-600",
       title: "Skill Gap Detection",
       desc: "Identify missing competencies for your target role and jump directly to relevant courses.",
       tab: "skills",
     },
     {
-      icon: "🎓",
+      Icon: GraduationCap,
+      accent: "bg-violet-50 text-violet-600",
       title: "Course Recommendations",
       desc: "Explore curated certifications and learning paths filtered to your exact skill gaps.",
       tab: "courses",
     },
     {
-      icon: "💼",
+      Icon: Briefcase,
+      accent: "bg-sky-50 text-sky-600",
       title: "Job & Internship Match",
       desc: "Search live opportunities, save bookmarks, and generate tailored AI cover letters.",
       tab: "jobs",
     },
     {
-      icon: "📄",
+      Icon: FileText,
+      accent: "bg-indigo-50 text-indigo-600",
       title: "AI Resume & History",
       desc: "Review quantified improvement tips, preview your PDF, and inspect past analyses.",
       tab: "resume",
     },
     {
-      icon: "🎙️",
+      Icon: Mic,
+      accent: "bg-rose-50 text-rose-600",
       title: "Mock Interviews",
       desc: "Answer role-specific questions via text or voice dictation and receive AI feedback.",
       tab: "interview",
     },
     {
-      icon: "🏛️",
+      Icon: Landmark,
+      accent: "bg-amber-50 text-amber-600",
       title: "Govt. Schemes & Jobs",
       desc: "Discover government schemes, fellowships, and public-sector opportunities in one place.",
       tab: "government",
@@ -77,7 +99,11 @@ export function LandingView({ onEnterDashboard }: LandingViewProps) {
   const previewGapsCount = profile?.skill_gaps?.length ?? 0;
   const totalSkills = previewSkillsCount + previewGapsCount;
   const completeness =
-    totalSkills > 0 ? Math.round((previewSkillsCount / totalSkills) * 100) : 65;
+    totalSkills > 0
+      ? Math.round((previewSkillsCount / totalSkills) * 100)
+      : hasProfile
+        ? 0
+        : 65;
 
   return (
     <div className="min-h-screen bg-[#f5f7ff]">
@@ -243,25 +269,32 @@ export function LandingView({ onEnterDashboard }: LandingViewProps) {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {features.map((f) => (
-            <button
-              key={f.title}
-              type="button"
-              onClick={() => onEnterDashboard(f.tab)}
-              className="text-left bg-white rounded-2xl p-5 border border-indigo-100 hover:border-indigo-300 hover:shadow-lg hover:shadow-indigo-100/60 transition-all cursor-pointer group flex flex-col"
-            >
-              <div className="text-3xl mb-3">{f.icon}</div>
-              <h3 className="font-semibold text-[#0d1b3e] mb-2 group-hover:text-indigo-700 transition-colors">
-                {f.title}
-              </h3>
-              <p className="text-sm text-slate-500 leading-relaxed flex-1">
-                {f.desc}
-              </p>
-              <div className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 opacity-80 group-hover:opacity-100">
-                Open module <ArrowRight className="w-3.5 h-3.5" />
-              </div>
-            </button>
-          ))}
+          {features.map((f) => {
+            const Icon = f.Icon;
+            return (
+              <button
+                key={f.title}
+                type="button"
+                onClick={() => onEnterDashboard(f.tab)}
+                className="text-left bg-white rounded-2xl p-5 border border-indigo-100 hover:border-indigo-300 hover:shadow-lg hover:shadow-indigo-100/60 transition-all cursor-pointer group flex flex-col"
+              >
+                <div
+                  className={`w-10 h-10 rounded-xl ${f.accent} flex items-center justify-center mb-4`}
+                >
+                  <Icon className="w-5 h-5" />
+                </div>
+                <h3 className="font-semibold text-[#0d1b3e] mb-2 group-hover:text-indigo-700 transition-colors">
+                  {f.title}
+                </h3>
+                <p className="text-sm text-slate-500 leading-relaxed flex-1">
+                  {f.desc}
+                </p>
+                <div className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 opacity-80 group-hover:opacity-100">
+                  Open module <ArrowRight className="w-3.5 h-3.5" />
+                </div>
+              </button>
+            );
+          })}
         </div>
 
         <div className="text-center mt-12 flex flex-wrap items-center justify-center gap-4">
@@ -275,6 +308,38 @@ export function LandingView({ onEnterDashboard }: LandingViewProps) {
           </button>
         </div>
       </div>
+
+      <footer className="border-t border-indigo-100 bg-white">
+        <div className="max-w-7xl mx-auto px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+          <div className="flex items-center gap-2.5">
+            <div className="w-6 h-6 rounded-md bg-[#0d1b3e] text-white font-display font-bold flex items-center justify-center text-xs">
+              C
+            </div>
+            <span className="font-semibold text-[#0d1b3e]">CareerAI</span>
+            <span className="text-slate-300">·</span>
+            <span>AI Career Intelligence Platform</span>
+          </div>
+          <div className="flex items-center gap-5">
+            <a href="#features" className="hover:text-[#0d1b3e] transition-colors">
+              Features
+            </a>
+            <button
+              type="button"
+              onClick={() => onEnterDashboard("jobs")}
+              className="hover:text-[#0d1b3e] transition-colors cursor-pointer"
+            >
+              Opportunities
+            </button>
+            <button
+              type="button"
+              onClick={() => onEnterDashboard("government")}
+              className="hover:text-[#0d1b3e] transition-colors cursor-pointer"
+            >
+              Govt. Schemes
+            </button>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

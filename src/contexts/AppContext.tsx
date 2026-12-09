@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { useToast } from "@/contexts/ToastContext";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, isAbortError } from "@/lib/api";
 import { translations, type TranslationDictionary } from "@/lib/i18n";
 import type {
   AcademicRecord,
@@ -43,8 +43,8 @@ interface AppContextValue {
   authModalMode: "login" | "register";
   openAuthModal: (mode?: "login" | "register") => void;
   closeAuthModal: () => void;
-  refreshAuthMe: () => Promise<void>;
-  refreshRecommendations: () => Promise<void>;
+  refreshAuthMe: (signal?: AbortSignal) => Promise<void>;
+  refreshRecommendations: (signal?: AbortSignal) => Promise<void>;
   uploadResumeFile: (file: File) => Promise<UploadResumeResponse | null>;
   toggleBookmark: (oppId: number) => Promise<boolean | null>;
   updateTargetRole: (targetRole: string) => Promise<boolean>;
@@ -108,55 +108,68 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setAuthModalOpen(false);
   }, []);
 
-  const refreshRecommendations = useCallback(async () => {
+  const refreshRecommendations = useCallback(async (signal?: AbortSignal) => {
     setRecommendationsLoading(true);
     try {
-      const data = await api.getRecommendations();
+      const data = await api.getRecommendations(signal);
+      if (signal?.aborted) return;
       setRecommendations({
         schemes: Array.isArray(data.schemes) ? data.schemes : [],
         opportunities: Array.isArray(data.opportunities) ? data.opportunities : [],
       });
     } catch (err) {
+      if (signal?.aborted || isAbortError(err)) return;
       if (!(err instanceof ApiError && (err.status === 401 || err.status === 403))) {
         console.error("Failed to fetch recommendations:", err);
       }
     } finally {
-      setRecommendationsLoading(false);
+      if (!signal?.aborted) {
+        setRecommendationsLoading(false);
+      }
     }
   }, []);
 
-  const refreshAuthMe = useCallback(async () => {
-    setAuthLoading(true);
-    try {
-      const me = await api.getAuthMe();
-      if (me.authenticated && me.user_id && me.username) {
-        setAuthenticated(true);
-        setUser({
-          user_id: me.user_id,
-          username: me.username,
-          email: me.email,
-        });
-        setProfile(me.profile ?? null);
-        void refreshRecommendations();
-      } else {
+  const refreshAuthMe = useCallback(
+    async (signal?: AbortSignal) => {
+      setAuthLoading(true);
+      try {
+        const me = await api.getAuthMe(signal);
+        if (signal?.aborted) return;
+        if (me.authenticated && me.user_id && me.username) {
+          setAuthenticated(true);
+          setUser({
+            user_id: me.user_id,
+            username: me.username,
+            email: me.email,
+          });
+          setProfile(me.profile ?? null);
+          void refreshRecommendations(signal);
+        } else {
+          setAuthenticated(false);
+          setUser(null);
+          setProfile(null);
+          setRecommendations(emptyRecommendations);
+        }
+      } catch (err) {
+        if (signal?.aborted || isAbortError(err)) return;
+        console.error("Session hydration failed:", err);
         setAuthenticated(false);
         setUser(null);
         setProfile(null);
         setRecommendations(emptyRecommendations);
+      } finally {
+        if (!signal?.aborted) {
+          setAuthLoading(false);
+        }
       }
-    } catch (err) {
-      console.error("Session hydration failed:", err);
-      setAuthenticated(false);
-      setUser(null);
-      setProfile(null);
-      setRecommendations(emptyRecommendations);
-    } finally {
-      setAuthLoading(false);
-    }
-  }, [refreshRecommendations]);
+    },
+    [refreshRecommendations],
+  );
 
   useEffect(() => {
-    void refreshAuthMe();
+    const controller = new AbortController();
+    void refreshAuthMe(controller.signal);
+    return () => controller.abort();
   }, [refreshAuthMe]);
 
   const bookmarkedIds = useMemo(() => {

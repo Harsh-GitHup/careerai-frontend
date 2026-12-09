@@ -9,10 +9,10 @@ import {
   X,
 } from "lucide-react";
 import { ResumePdfPreview } from "@/components/ResumePdfPreview";
+import { StructuredEntriesCard } from "@/components/StructuredEntriesCard";
 import { useApp } from "@/contexts/AppContext";
 import { useToast } from "@/contexts/ToastContext";
 import { api } from "@/lib/api";
-import { formatStructuredEntry } from "@/lib/utils";
 import type { AcademicRecord } from "@/types/api";
 
 export function ProfileView() {
@@ -49,6 +49,7 @@ export function ProfileView() {
   );
   const [cgpa, setCgpa] = useState("");
   const [savingAcademic, setSavingAcademic] = useState(false);
+  const [deletingAcademicId, setDeletingAcademicId] = useState<number | null>(null);
 
   useEffect(() => {
     setRoleDraft(profile?.target_role ?? "");
@@ -91,6 +92,10 @@ export function ProfileView() {
       }
     } catch (err) {
       console.error("Failed to reload academics:", err);
+      showToast(
+        err instanceof Error ? err.message : "Failed to refresh academic records.",
+        "error",
+      );
     } finally {
       setAcademicsLoading(false);
     }
@@ -137,7 +142,8 @@ export function ProfileView() {
   };
 
   const handleDeleteAcademic = async (id: number) => {
-    if (!authenticated) return;
+    if (!authenticated || deletingAcademicId !== null) return;
+    setDeletingAcademicId(id);
     try {
       await api.deleteAcademic(id);
       showToast("Academic record removed.", "info");
@@ -147,6 +153,8 @@ export function ProfileView() {
         err instanceof Error ? err.message : "Failed to delete academic record.",
         "error",
       );
+    } finally {
+      setDeletingAcademicId(null);
     }
   };
 
@@ -167,13 +175,15 @@ export function ProfileView() {
             </h3>
             <p className="text-sm text-slate-500 mt-1">{t.uploadPromptDesc}</p>
           </div>
-          <button
-            type="button"
-            onClick={() => openAuthModal("login")}
-            className="px-4 py-2.5 rounded-xl bg-[#0d1b3e] text-white text-sm font-medium hover:bg-[#1a2f5e] transition-colors shrink-0 cursor-pointer"
-          >
-            {t.signInRegister}
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => openAuthModal("login")}
+              className="px-4 py-2.5 rounded-xl bg-[#0d1b3e] text-white text-sm font-medium hover:bg-[#1a2f5e] transition-colors cursor-pointer"
+            >
+              {t.signInRegister}
+            </button>
+          </div>
         </div>
       )}
 
@@ -477,11 +487,16 @@ export function ProfileView() {
                         </button>
                         <button
                           type="button"
+                          disabled={deletingAcademicId === rec.id}
                           onClick={() => void handleDeleteAcademic(rec.id)}
                           aria-label={`Delete ${rec.degree}`}
-                          className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-white transition-colors cursor-pointer"
+                          className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-white transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          {deletingAcademicId === rec.id ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Trash2 className="w-3.5 h-3.5" />
+                          )}
                         </button>
                       </>
                     )}
@@ -505,71 +520,14 @@ export function ProfileView() {
       {((profile?.projects?.length ?? 0) > 0 ||
         (profile?.experience?.length ?? 0) > 0) && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {(profile?.projects?.length ?? 0) > 0 && (
-            <div className="bg-white rounded-2xl border border-indigo-100 shadow-xs p-6">
-              <h3 className="font-semibold text-[#0d1b3e] mb-3">
-                Extracted Projects
-              </h3>
-              <div className="space-y-3">
-                {profile!.projects.map((proj, idx) => {
-                  const item = formatStructuredEntry(proj);
-                  return (
-                    <div
-                      key={idx}
-                      className="p-3.5 rounded-xl bg-[#f5f7ff] border border-indigo-100"
-                    >
-                      <div className="font-medium text-sm text-[#0d1b3e]">
-                        {item.title}
-                      </div>
-                      {item.subtitle && (
-                        <div className="text-xs text-indigo-600 mt-0.5">
-                          {item.subtitle}
-                        </div>
-                      )}
-                      {item.details && (
-                        <p className="text-xs text-slate-600 mt-1">
-                          {item.details}
-                        </p>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {(profile?.experience?.length ?? 0) > 0 && (
-            <div className="bg-white rounded-2xl border border-indigo-100 shadow-xs p-6">
-              <h3 className="font-semibold text-[#0d1b3e] mb-3">
-                Work Experience
-              </h3>
-              <div className="space-y-3">
-                {profile!.experience.map((exp, idx) => {
-                  const item = formatStructuredEntry(exp);
-                  return (
-                    <div
-                      key={idx}
-                      className="p-3.5 rounded-xl bg-[#f5f7ff] border border-indigo-100"
-                    >
-                      <div className="font-medium text-sm text-[#0d1b3e]">
-                        {item.title}
-                      </div>
-                      {item.subtitle && (
-                        <div className="text-xs text-indigo-600 mt-0.5">
-                          {item.subtitle}
-                        </div>
-                      )}
-                      {item.details && (
-                        <p className="text-xs text-slate-600 mt-1">
-                          {item.details}
-                        </p>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+          <StructuredEntriesCard
+            title="Extracted Projects"
+            entries={profile?.projects ?? []}
+          />
+          <StructuredEntriesCard
+            title="Work Experience"
+            entries={profile?.experience ?? []}
+          />
         </div>
       )}
     </div>

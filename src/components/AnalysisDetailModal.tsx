@@ -1,8 +1,8 @@
 import { ExternalLink, FileText, X } from "lucide-react";
+import { StructuredEntriesCard } from "@/components/StructuredEntriesCard";
 import {
   formatDate,
   formatFeedbackParts,
-  formatStructuredEntry,
   resolveMediaUrl,
 } from "@/lib/utils";
 import type { ResumeAnalysis } from "@/types/api";
@@ -147,71 +147,16 @@ export function AnalysisDetailModal({
           {((analysis.projects ?? []).length > 0 ||
             (analysis.experience ?? []).length > 0) && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {(analysis.projects ?? []).length > 0 && (
-                <div>
-                  <h5 className="text-sm font-semibold text-[#0d1b3e] mb-2.5">
-                    Extracted Projects
-                  </h5>
-                  <div className="space-y-2.5">
-                    {analysis.projects.map((proj, idx) => {
-                      const item = formatStructuredEntry(proj);
-                      return (
-                        <div
-                          key={idx}
-                          className="p-3.5 rounded-xl bg-[#f5f7ff] border border-indigo-100"
-                        >
-                          <div className="font-medium text-sm text-[#0d1b3e]">
-                            {item.title}
-                          </div>
-                          {item.subtitle && (
-                            <div className="text-xs text-indigo-600 mt-0.5">
-                              {item.subtitle}
-                            </div>
-                          )}
-                          {item.details && (
-                            <p className="text-xs text-slate-600 mt-1">
-                              {item.details}
-                            </p>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {(analysis.experience ?? []).length > 0 && (
-                <div>
-                  <h5 className="text-sm font-semibold text-[#0d1b3e] mb-2.5">
-                    Extracted Experience
-                  </h5>
-                  <div className="space-y-2.5">
-                    {analysis.experience.map((exp, idx) => {
-                      const item = formatStructuredEntry(exp);
-                      return (
-                        <div
-                          key={idx}
-                          className="p-3.5 rounded-xl bg-[#f5f7ff] border border-indigo-100"
-                        >
-                          <div className="font-medium text-sm text-[#0d1b3e]">
-                            {item.title}
-                          </div>
-                          {item.subtitle && (
-                            <div className="text-xs text-indigo-600 mt-0.5">
-                              {item.subtitle}
-                            </div>
-                          )}
-                          {item.details && (
-                            <p className="text-xs text-slate-600 mt-1">
-                              {item.details}
-                            </p>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+              <StructuredEntriesCard
+                title="Extracted Projects"
+                entries={analysis.projects ?? []}
+                variant="inline"
+              />
+              <StructuredEntriesCard
+                title="Extracted Experience"
+                entries={analysis.experience ?? []}
+                variant="inline"
+              />
             </div>
           )}
 

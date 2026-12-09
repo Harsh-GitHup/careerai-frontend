@@ -19,6 +19,7 @@ export interface TranslationDictionary {
   analyzeMyProfile: string;
   exploreOpportunities: string;
   tabs: Record<DashboardTab, string>;
+  shortTabs: Record<DashboardTab, string>;
   readinessScore: string;
   closeGapsHint: string;
   targetCareerPath: string;
@@ -64,6 +65,16 @@ const en: TranslationDictionary = {
     resume: "AI Resume",
     interview: "Mock Interview",
     government: "Govt. Schemes",
+  },
+  shortTabs: {
+    profile: "Profile",
+    careers: "Careers",
+    skills: "Gaps",
+    courses: "Courses",
+    jobs: "Jobs",
+    resume: "Resume",
+    interview: "Interview",
+    government: "Schemes",
   },
   readinessScore: "Readiness Score",
   closeGapsHint: "Upload or update your resume to recalculate readiness",
@@ -112,6 +123,16 @@ const hi: TranslationDictionary = {
     resume: "AI रिज्यूमे",
     interview: "मॉक इंटरव्यू",
     government: "सरकारी योजनाएँ",
+  },
+  shortTabs: {
+    profile: "प्रोफ़ाइल",
+    careers: "करियर",
+    skills: "कौशल",
+    courses: "कोर्स",
+    jobs: "नौकरियाँ",
+    resume: "रिज्यूमे",
+    interview: "इंटरव्यू",
+    government: "योजनाएँ",
   },
   readinessScore: "तैयारी स्कोर",
   closeGapsHint: "स्कोर अपडेट करने के लिए रिज्यूमे अपलोड करें",

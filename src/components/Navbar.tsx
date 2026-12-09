@@ -47,7 +47,7 @@ export function Navbar({ view, onNav, onAfterUpload }: NavbarProps) {
           className="flex items-center gap-2.5 group cursor-pointer"
         >
           <div className="w-8 h-8 rounded-lg bg-[#0d1b3e] flex items-center justify-center shadow-sm">
-            <span className="text-white text-sm font-bold font-display">C</span>
+            <span className="text-white text-sm font-bold font-display">🎓</span>
           </div>
           <div className="text-left">
             <span className="font-semibold text-[#0d1b3e] text-lg font-display block leading-none">
@@ -83,17 +83,17 @@ export function Navbar({ view, onNav, onAfterUpload }: NavbarProps) {
           </div>
         )}
 
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           {/* EN / HI Language Toggle */}
           <div
             role="group"
             aria-label="Language toggle"
-            className="flex bg-slate-100 p-0.5 rounded-lg border border-slate-200"
+            className="flex bg-slate-100 p-0.5 rounded-lg border border-slate-200 shrink-0"
           >
             <button
               type="button"
               onClick={() => setLanguage("en")}
-              className={`px-2.5 py-1 text-xs font-bold rounded-md transition-all cursor-pointer ${
+              className={`px-2 sm:px-2.5 py-1 text-xs font-bold rounded-md transition-all cursor-pointer ${
                 language === "en"
                   ? "bg-white text-indigo-600 shadow-xs"
                   : "text-slate-500 hover:text-slate-700"
@@ -104,7 +104,7 @@ export function Navbar({ view, onNav, onAfterUpload }: NavbarProps) {
             <button
               type="button"
               onClick={() => setLanguage("hi")}
-              className={`px-2.5 py-1 text-xs font-bold rounded-md transition-all cursor-pointer ${
+              className={`px-2 sm:px-2.5 py-1 text-xs font-bold rounded-md transition-all cursor-pointer ${
                 language === "hi"
                   ? "bg-white text-indigo-600 shadow-xs"
                   : "text-slate-500 hover:text-slate-700"
@@ -127,7 +127,8 @@ export function Navbar({ view, onNav, onAfterUpload }: NavbarProps) {
             type="button"
             disabled={uploadingResume}
             onClick={() => fileInputRef.current?.click()}
-            className="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs sm:text-sm font-medium transition-colors flex items-center gap-1.5 cursor-pointer"
+            aria-label={t.uploadResume}
+            className="px-2.5 sm:px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs sm:text-sm font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Upload className={`w-4 h-4 ${uploadingResume ? "animate-bounce" : ""}`} />
             <span className="hidden sm:inline">
@@ -139,14 +140,14 @@ export function Navbar({ view, onNav, onAfterUpload }: NavbarProps) {
             <button
               type="button"
               onClick={() => onNav("dashboard")}
-              className="px-3.5 py-2 rounded-lg bg-[#0d1b3e] text-white text-xs sm:text-sm font-medium hover:bg-[#1a2f5e] transition-colors cursor-pointer"
+              className="hidden sm:inline-flex px-3.5 py-2 rounded-lg bg-[#0d1b3e] text-white text-xs sm:text-sm font-medium hover:bg-[#1a2f5e] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               {authenticated ? t.openDashboard : t.getStarted}
             </button>
           )}
 
           {authenticated ? (
-            <div className="flex items-center gap-2 pl-1">
+            <div className="flex items-center gap-1.5 sm:gap-2 pl-0.5 shrink-0">
               <div className="hidden sm:flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-indigo-50 border border-indigo-100">
                 <User className="w-3.5 h-3.5 text-indigo-600" />
                 <span className="text-xs font-semibold text-[#0d1b3e] max-w-[120px] truncate">
@@ -157,6 +158,7 @@ export function Navbar({ view, onNav, onAfterUpload }: NavbarProps) {
                 type="button"
                 onClick={() => void logoutUser()}
                 title={t.logout}
+                aria-label={t.logout}
                 className="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
@@ -166,7 +168,7 @@ export function Navbar({ view, onNav, onAfterUpload }: NavbarProps) {
             <button
               type="button"
               onClick={() => openAuthModal("login")}
-              className="px-3 py-2 rounded-lg border border-indigo-200 text-[#0d1b3e] hover:bg-indigo-50 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+              className="px-2.5 sm:px-3 py-2 rounded-lg border border-indigo-200 text-[#0d1b3e] hover:bg-indigo-50 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               {t.signInRegister}
             </button>
