@@ -1,6 +1,6 @@
 # CareerAI Frontend
 
-Standalone React 19 + TypeScript + Vite 8 + Tailwind CSS v4 web application for the CareerAI Career Intelligence Platform, designed to connect over session-cookie REST calls to the Django backend API.
+The React 19 + TypeScript + Vite 8 + Tailwind CSS v4 web application for the CareerAI Career Intelligence Platform, designed to connect over session-cookie REST calls to the Django backend API.
 
 ## Architecture
 

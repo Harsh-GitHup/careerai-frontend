@@ -36,7 +36,7 @@ export function Navbar({ view, onNav, onAfterUpload }: NavbarProps) {
     }
   };
 
-  const displayName = profile?.full_name || user?.username || "Student";
+  const displayName = user?.username || profile?.full_name || "Student";
 
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 bg-white/90 backdrop-blur-md border-b border-indigo-100">
