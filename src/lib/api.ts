@@ -21,6 +21,27 @@ import type {
 
 const rawBase = (import.meta.env.VITE_API_BASE_URL ?? "").trim().replace(/\/$/, "");
 const API_PREFIX = rawBase ? `${rawBase}/api` : "/api";
+const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+let cachedCsrfToken: string | null = null;
+
+async function ensureCsrfToken(signal?: AbortSignal): Promise<string> {
+  if (cachedCsrfToken) return cachedCsrfToken;
+  const response = await fetch(`${API_PREFIX}/auth/csrf/`, {
+    method: "GET",
+    credentials: "include",
+    signal,
+  });
+  if (!response.ok) {
+    throw new ApiError("Failed to initialize CSRF token", response.status);
+  }
+  const data = (await response.json()) as { csrfToken?: string };
+  cachedCsrfToken = typeof data.csrfToken === "string" ? data.csrfToken : "";
+  return cachedCsrfToken;
+}
+
+export function clearCsrfTokenCache(): void {
+  cachedCsrfToken = null;
+}
 
 export class ApiError extends Error {
   status: number;
@@ -92,14 +113,22 @@ function extractApiErrorMessage(data: unknown, status: number): string {
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const url = `${API_PREFIX}${path.startsWith("/") ? path : `/${path}`}`;
+  const method = (init.method ?? "GET").toUpperCase();
   const headers = new Headers(init.headers);
 
   if (!(init.body instanceof FormData) && init.body && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
+  if (MUTATING_METHODS.has(method) && !headers.has("X-CSRFToken")) {
+    const token = await ensureCsrfToken(init.signal ?? undefined);
+    if (token) {
+      headers.set("X-CSRFToken", token);
+    }
+  }
 
   const response = await fetch(url, {
     ...init,
+    method,
     headers,
     credentials: "include",
   });
@@ -134,29 +163,37 @@ export const api = {
     return request<AuthMeResponse>("/auth/me/", { signal });
   },
 
-  login(payload: LoginPayload): Promise<AuthSuccessResponse> {
-    return request<AuthSuccessResponse>("/login/", {
+  async login(payload: LoginPayload): Promise<AuthSuccessResponse> {
+    const res = await request<AuthSuccessResponse>("/login/", {
       method: "POST",
       body: JSON.stringify(payload),
     });
+    clearCsrfTokenCache();
+    return res;
   },
 
-  register(payload: RegisterPayload): Promise<AuthSuccessResponse> {
-    return request<AuthSuccessResponse>("/register/", {
+  async register(payload: RegisterPayload): Promise<AuthSuccessResponse> {
+    const res = await request<AuthSuccessResponse>("/register/", {
       method: "POST",
       body: JSON.stringify(payload),
     });
+    clearCsrfTokenCache();
+    return res;
   },
 
-  socialLogin(token: string): Promise<AuthSuccessResponse> {
-    return request<AuthSuccessResponse>("/social-login/", {
+  async socialLogin(token: string): Promise<AuthSuccessResponse> {
+    const res = await request<AuthSuccessResponse>("/social-login/", {
       method: "POST",
       body: JSON.stringify({ token }),
     });
+    clearCsrfTokenCache();
+    return res;
   },
 
-  logout(): Promise<{ message: string }> {
-    return request<{ message: string }>("/logout/", { method: "POST" });
+  async logout(): Promise<{ message: string }> {
+    const res = await request<{ message: string }>("/logout/", { method: "POST" });
+    clearCsrfTokenCache();
+    return res;
   },
 
   // Profile & Academics

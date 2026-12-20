@@ -6,12 +6,17 @@ import App from "@/App";
 import { CoverLetterHistoryGrid } from "@/components/CoverLetterHistoryGrid";
 import { MatchedOpportunitiesTab } from "@/components/MatchedOpportunitiesTab";
 import { StructuredEntriesCard } from "@/components/StructuredEntriesCard";
-import { api, ApiError } from "@/lib/api";
+import {
+  api,
+  ApiError,
+  clearCsrfTokenCache,
+} from "@/lib/api";
 import type { ProfileMatch } from "@/types/api";
 
 const originalFetch = globalThis.fetch;
 
 beforeEach(() => {
+  clearCsrfTokenCache();
   globalThis.window = {
     location: { origin: "https://careerai.vercel.app" },
     scrollTo: () => undefined,
@@ -64,7 +69,10 @@ describe("API client integration tests", () => {
     let capturedBody: BodyInit | null | undefined;
     let capturedHeaders: Headers | undefined;
 
-    globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith("/auth/csrf/")) {
+        return jsonResponse({ csrfToken: "test-csrf-token" });
+      }
       capturedBody = init?.body;
       capturedHeaders = new Headers(init?.headers);
       return jsonResponse({
@@ -92,17 +100,22 @@ describe("API client integration tests", () => {
     assert.equal(capturedBody.has("resume"), true);
     assert.equal(capturedBody.has("user_id"), false);
     assert.equal(capturedHeaders?.has("Content-Type"), false);
+    assert.equal(capturedHeaders?.get("X-CSRFToken"), "test-csrf-token");
   });
 
   it("flattens DRF field validation errors into readable ApiError messages", async () => {
-    globalThis.fetch = (async () =>
-      jsonResponse(
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      if (String(input).endsWith("/auth/csrf/")) {
+        return jsonResponse({ csrfToken: "test-csrf-token" });
+      }
+      return jsonResponse(
         {
           password: ["Ensure this field has at least 6 characters."],
           non_field_errors: ["Unable to register."],
         },
         400,
-      )) as typeof fetch;
+      );
+    }) as typeof fetch;
 
     await assert.rejects(
       () => api.register({ username: "alice", password: "123" }),
@@ -119,6 +132,9 @@ describe("API client integration tests", () => {
   it("serializes guest skills query parameter on getCareerPaths and handles 204 DELETE", async () => {
     const urls: string[] = [];
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith("/auth/csrf/")) {
+        return jsonResponse({ csrfToken: "test-csrf-token" });
+      }
       urls.push(`${init?.method ?? "GET"} ${String(input)}`);
       if (init?.method === "DELETE") {
         return new Response(null, { status: 204 });
